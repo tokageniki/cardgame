@@ -3,312 +3,622 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="ブラウザで2人対戦・ひとり練習ができるトレーディングカードゲーム用の盤面ツール">
 <title>カードゲーム盤面</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-  <h1>🃏 カードゲーム盤面</h1>
-  <button id="btnUndo" title="自分の直前の操作を取り消します（Ctrl+Z）">↶ 1つ戻る</button>
-  <button id="btnSetup">デッキ設定</button>
-  <button id="btnRps">じゃんけん</button>
-  <button id="btnSleeve">スリーブ画像</button>
-  <input type="file" id="sleeveFile" accept="image/*" hidden>
-  <div class="room-info" id="roomInfo">
-    <span id="roomLabel"></span>
-    <span class="dot" id="oppDot"></span><span id="oppStatus"></span>
-    <button id="btnInvite">招待リンクをコピー</button>
-    <button id="btnWatchLink">観戦リンクをコピー</button>
-    <button id="btnLeave">退室</button>
+
+<header class="app-header">
+  <div class="header-brand">
+    <span class="brand-mark" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="4" y="3" width="12" height="17" rx="2"/>
+        <path d="M16 6h2a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-1"/>
+      </svg>
+    </span>
+    <h1>カードゲーム盤面</h1>
+    <span id="modeBadge" class="mode-badge hidden"></span>
+  </div>
+
+  <div class="header-tools">
+    <button id="btnUndo" class="btn-icon" title="自分の直前の操作を取り消します（Ctrl+Z）" disabled>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+      <span>1つ戻る</span>
+      <span id="undoBadge" class="count-pill hidden"></span>
+    </button>
+    <button id="btnSetup" class="btn-icon">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M7 22h10"/><path d="M12 18v4"/></svg>
+      <span>デッキ設定</span>
+    </button>
+    <button id="btnRps" class="btn-icon">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+      <span>じゃんけん</span>
+    </button>
+    <button id="btnSleeve" class="btn-icon" title="カードの裏面（スリーブ画像）を変更します">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+      <span>スリーブ</span>
+      <span id="sleeveDot" class="status-pip hidden" title="カスタムスリーブ設定中"></span>
+    </button>
+    <input type="file" id="sleeveFile" accept="image/*" hidden>
+  </div>
+
+  <div class="header-right">
+    <div class="room-info" id="roomInfo">
+      <div class="room-pill">
+        <span id="roomLabel" class="room-label"></span>
+        <span class="room-sep" aria-hidden="true"></span>
+        <span class="dot" id="oppDot"></span>
+        <span id="oppStatus"></span>
+      </div>
+      <button id="btnInvite" class="btn-icon btn-subtle" title="対戦相手用の招待リンクをコピー">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+        <span>招待</span>
+      </button>
+      <button id="btnWatchLink" class="btn-icon btn-subtle" title="観戦用リンクをコピー">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+        <span>観戦</span>
+      </button>
+    </div>
+    <span class="seg" id="viewModeSeg" role="group" aria-label="盤面の表示サイズ">
+      <button data-view="fit" title="画面の高さに合わせて盤面全体を一望します">全体表示</button><button data-view="large" title="盤面を横幅いっぱいに大きく表示します（スクロール可）">大きく表示</button>
+    </span>
+    <button id="btnHelp" class="btn-icon btn-subtle" title="操作ガイドを開く">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+      <span>操作ガイド</span>
+    </button>
+    <button id="btnLeave" class="btn-icon btn-ghost-danger hidden" title="部屋から出てロビーへ戻ります">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+      <span id="leaveLabel">退室</span>
+    </button>
   </div>
 </header>
 
-<div class="wrap">
-  <div class="tray opp-tray" id="oppTray">
-    <div class="tray-head">
+<main class="wrap">
+  <section class="tray opp-tray" id="oppTray" aria-label="相手の手札">
+    <div class="opp-bar-row">
       <span class="tray-label" id="oppLabel">相手の手札</span>
-      <button id="btnPointAll">相手の場を全部選ぶ</button>
+      <div class="tray-cards" id="oppHand"></div>
+      <button id="btnPointAll" class="btn-sm opp-point-btn">相手の場を全部選ぶ</button>
     </div>
-    <div class="tray-cards" id="oppHand"></div>
-    <div id="oppPeek" class="hidden" style="margin-top:6px"><span class="tray-label" id="oppPeekText"></span><div class="tray-cards" id="oppPeekCards"></div></div>
+    <div id="oppPeek" class="opp-peek-box hidden">
+      <span class="tray-label" id="oppPeekText"></span>
+      <div class="tray-cards" id="oppPeekCards"></div>
+    </div>
+  </section>
+
+  <div class="board-stage" id="boardStage">
+    <section id="table" aria-label="対戦盤面">
+      <div class="half opp" id="oppHalf"></div>
+      <div class="half me" id="myHalf"></div>
+    </section>
+  </div>
+</main>
+
+<!-- 選択中カードのフローティング操作バー（盤面や手札をズラさない） -->
+<div class="dock-overlays" id="dockOverlays">
+  <div id="pointBar" class="point-bar hidden">
+    <span id="pointMine" class="point-pill point-mine">
+      <span id="pointMineText"></span>
+      <button id="btnClearPoints" class="btn-xs">解除</button>
+    </span>
+    <span id="pointTheirs" class="point-pill point-theirs"></span>
   </div>
 
-  <div id="selBar" class="btns hidden">
-    <b id="selCount"></b>
-    <button data-sel="tap">タップ</button>
-    <button data-sel="untap">アンタップ</button>
-    <button data-sel="hand">手札へ</button>
-    <button data-sel="mana">マナへ</button>
-    <button data-sel="grave">墓地へ</button>
-    <button data-sel="shield">シールドへ</button>
-    <button data-sel="temp">一時置き場へ</button>
-    <button data-sel="deckTop">山札の上へ</button>
-    <button data-sel="deckBottom">山札の下へ</button>
-    <button data-sel="shuffleBottom">シャッフルして山札の下へ</button>
-    <button data-sel="clear">選択を外す</button>
-  </div>
-  <div id="pointBar" class="hidden">
-    <span id="pointMine"><span id="pointMineText"></span> <button id="btnClearPoints">解除</button></span>
-    <span id="pointTheirs"></span>
-  </div>
-  <div id="table">
-    <div class="half opp" id="oppHalf"></div>
-    <div class="half me" id="myHalf"></div>
-  </div>
-
-  <div class="tray" id="handTray">
-    <div class="tray-head" id="handHead">
-      <span class="tray-label" id="handLabel">手札（自分だけに見えます）</span>
-      <span class="btns">
-        <span class="seg" id="handSize">
-          <button data-size="s">小</button><button data-size="m">中</button><button data-size="l">大</button>
-        </span>
-        <button id="btnPickHand">全部選ぶ</button>
-        <button id="btnShuffleHand">シャッフル</button>
-        <button id="btnFloatHand">別ウィンドウ</button>
-      </span>
+  <div id="selBar" class="action-bar sel-bar hidden" role="toolbar" aria-label="選択中のカードの操作">
+    <span id="selCount" class="bar-badge bar-badge-ok"></span>
+    <div class="bar-group">
+      <button data-sel="tap">タップ</button>
+      <button data-sel="untap">アンタップ</button>
     </div>
-    <div class="btns hidden" id="handActions">
-      <span id="handPickName"></span>
-      <button data-hto="temp">一時置き場へ</button>
-      <button data-hto="battle">バトルゾーンへ</button>
+    <span class="bar-sep" aria-hidden="true"></span>
+    <div class="bar-group">
+      <button data-sel="hand">手札へ</button>
+      <button data-sel="mana">マナへ</button>
+      <button data-sel="grave">墓地へ</button>
+      <button data-sel="shield">シールドへ</button>
+      <button data-sel="temp">一時置き場</button>
+    </div>
+    <span class="bar-sep" aria-hidden="true"></span>
+    <div class="bar-group">
+      <button data-sel="deckTop">山札の上</button>
+      <button data-sel="deckBottom">山札の下</button>
+      <button data-sel="shuffleBottom">混ぜて山札の下</button>
+    </div>
+    <button data-sel="clear" class="btn-subtle bar-clear">解除</button>
+  </div>
+</div>
+
+<!-- 画面下固定の手札ドック（別ウィンドウ化・折りたたみ対応） -->
+<section class="tray hand-tray" id="handTray" aria-label="自分の手札">
+  <div class="action-bar hand-actions hidden" id="handActions" role="toolbar" aria-label="選択中の手札の移動">
+    <span id="handPickName" class="bar-badge bar-badge-accent"></span>
+    <div class="bar-group">
+      <button data-hto="battle">バトルゾーン</button>
       <button data-hto="mana">マナへ</button>
-      <button data-hto="grave">墓地へ</button>
       <button data-hto="shield">シールドへ</button>
-      <button data-hto="deckTop">山札の上へ</button>
-      <button data-hto="deckBottom">山札の下へ</button>
-      <button data-hto="shuffleBottom">シャッフルして山札の下へ</button>
-      <button data-hto="clear">選択を外す</button>
+      <button data-hto="grave">墓地へ</button>
+      <button data-hto="temp">一時置き場</button>
     </div>
-    <div class="tray-cards" id="hand"></div>
+    <span class="bar-sep" aria-hidden="true"></span>
+    <div class="bar-group">
+      <button data-hto="deckTop">山札の上</button>
+      <button data-hto="deckBottom">山札の下</button>
+      <button data-hto="shuffleBottom">混ぜて山札の下</button>
+    </div>
+    <button data-hto="clear" class="btn-subtle bar-clear">解除</button>
   </div>
-  <div class="hint">カードはドラッグで自由に動かせます。シールド・マナ・墓地の枠に置くと吸いついて並びます。シールドやバトルゾーンのカードの上に落とすと重ねられます（カードの下の方に落とすと下に重ねます）。バトルゾーンとマナのカードはクリックでタップ、右クリック（スマホは長押し）で「タップ」「裏返す」が出ます。山札はダブルクリックで1枚引けます。右クリック（スマホは長押し）で山札のメニューが出ます。</div>
+
+  <div class="tray-head" id="handHead">
+    <div class="hand-title-wrap">
+      <span class="drag-grip" aria-hidden="true" title="ドラッグで移動">⋮⋮</span>
+      <span class="tray-label" id="handLabel">手札</span>
+      <span class="private-tag" id="handPrivateTag">自分だけ表示</span>
+    </div>
+    <div class="btns hand-controls">
+      <div class="dock-quick-ops">
+        <button id="btnQuickDraw" class="btn-sm btn-dock-accent" title="山札の上から1枚引きます">
+          <span>1枚引く</span>
+          <span id="quickDeckCount" class="count-pill">0</span>
+        </button>
+        <button id="btnUntapAll" class="btn-sm" title="自分の場のタップ中のカードをすべてアンタップします" disabled>全アンタップ</button>
+      </div>
+      <span class="dock-sep" aria-hidden="true"></span>
+      <span class="seg" id="handSize" role="group" aria-label="手札カードのサイズ">
+        <button data-size="s" title="コンパクト">小</button><button data-size="m" title="標準">中</button><button data-size="l" title="大きめ">大</button>
+      </span>
+      <button id="btnPickHand" class="btn-sm">全部選ぶ</button>
+      <button id="btnShuffleHand" class="btn-sm">シャッフル</button>
+      <button id="btnFloatHand" class="btn-sm">別ウィンドウ</button>
+      <button id="btnCollapseHand" class="btn-sm btn-subtle" title="手札ドックを折りたたんで盤面を広く見ます">▼ 隠す</button>
+    </div>
+  </div>
+  <div class="tray-cards" id="hand"></div>
+</section>
+
+<!-- 場のカードメニュー（右クリック・長押し・シールドクリック） -->
+<div id="toolbar" role="menu">
+  <div class="tb-group">
+    <button id="tbTap">タップ</button>
+    <button id="tbFlip">裏返す</button>
+    <button id="tbPeek">自分だけ見る</button>
+  </div>
+  <span class="tb-sep" aria-hidden="true"></span>
+  <div class="tb-group">
+    <button id="tbTop">▲ 山札の上</button>
+    <button id="tbBottom">▼ 山札の下</button>
+    <button id="tbTemp">一時置き場</button>
+  </div>
 </div>
 
-<div id="toolbar">
-  <button id="tbTap">タップ</button>
-  <button id="tbFlip">裏返す</button>
-  <button id="tbTop">山札の上へ</button>
-  <button id="tbBottom">山札の下へ</button>
-  <button id="tbTemp">一時置き場へ</button>
-  <button id="tbPeek">自分だけ見る</button>
+<!-- 手札カードの右クリックメニュー -->
+<div id="handMenu" class="ctxmenu" role="menu">
+  <div class="ctx-label">このカードを移動</div>
+  <button data-hand="temp">一時置き場へ出す</button>
+  <div class="sep"></div>
+  <button data-hand="top">▲ 山札の上へ置く</button>
+  <button data-hand="bottom">▼ 山札の下へ置く</button>
 </div>
-<div id="handMenu" class="ctxmenu">
-  <button data-hand="top">山札の上へ</button>
-  <button data-hand="bottom">山札の下へ</button>
-  <button data-hand="temp">一時置き場へ</button>
+
+<!-- GR山札の右クリックメニュー -->
+<div id="grMenu" class="ctxmenu" role="menu">
+  <div class="ctx-label">GRゾーン</div>
+  <button data-gr="summon">GR召喚（上1枚をバトルゾーンへ）</button>
+  <button data-gr="temp">上1枚を一時置き場へ</button>
+  <div class="sep"></div>
+  <button data-gr="shuffle">GRゾーンをシャッフル</button>
 </div>
-<div class="toast" id="toast"></div>
+
+<!-- 山札の右クリックメニュー -->
+<div id="deckMenu" class="ctxmenu" role="menu">
+  <div class="ctx-label">山札の操作</div>
+  <button data-deck="draw" class="ctx-item-split"><span>1枚引く</span><span class="ctx-kbd">ダブルクリック</span></button>
+  <div class="sep"></div>
+  <button data-deck="peek">上から何枚か見る…</button>
+  <button data-deck="peekBottom">下から何枚か見る…</button>
+  <button data-deck="peekAll">山札を全部見る</button>
+  <div class="sep"></div>
+  <button data-deck="topUp">上1枚を表向きでバトルゾーンへ</button>
+  <button data-deck="topTemp">上1枚を表向きで一時置き場へ</button>
+  <div class="sep"></div>
+  <button data-deck="shuffle">山札をシャッフル</button>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div id="preview"></div>
 
+<!-- 入室（ロビー）モーダル -->
 <div class="modal-bg" id="lobbyModal">
-  <div class="modal" style="width:min(560px,100%)">
-    <h3>対戦ルームに入る</h3>
-    <label for="inName">あなたの名前</label>
-    <input type="text" id="inName" maxlength="20" placeholder="プレイヤー">
-    <h4 class="deck-sec">いま立っている部屋</h4>
-    <div id="roomList"><div class="hint">読み込み中…</div></div>
-    <h4 class="deck-sec">部屋を作る・コードで入る</h4>
-    <label for="inRoom">ルームコード（相手と同じコードを入れます）</label>
-    <input type="text" id="inRoom" maxlength="40">
-    <div class="hint">入室したら「招待リンクをコピー」で相手に送ってください。</div>
-    <div class="btns" style="margin-top:10px">
-      <button class="primary" data-seat="1">プレイヤー1で入室</button>
-      <button class="primary" data-seat="2">プレイヤー2で入室</button>
-      <button data-seat="watch">観戦する</button>
-      <button id="btnSolo">ひとりで練習</button>
+  <div class="modal modal-lobby">
+    <div class="lobby-hero">
+      <div class="lobby-icon" aria-hidden="true">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4" y="3" width="12" height="17" rx="2"/>
+          <path d="M16 6h2a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-1"/>
+        </svg>
+      </div>
+      <div>
+        <h3>カードゲーム盤面</h3>
+        <p class="modal-sub">ブラウザで2人対戦・観戦・ひとり練習ができる盤面ツール</p>
+      </div>
     </div>
-    <div class="hint" id="lobbyError" style="color:var(--danger)"></div>
+
+    <div class="form-field">
+      <label for="inName">あなたの名前</label>
+      <input type="text" id="inName" maxlength="20" placeholder="プレイヤー（空欄でもOK）">
+    </div>
+
+    <div class="lobby-section">
+      <div class="section-head">
+        <h4 class="deck-sec">いま立っている部屋</h4>
+        <span class="section-note">空き席を押すとすぐに入室できます</span>
+      </div>
+      <div id="roomList"><div class="hint">読み込み中…</div></div>
+    </div>
+
+    <div class="lobby-section">
+      <div class="section-head">
+        <h4 class="deck-sec">新しい部屋を作る・コードで入る</h4>
+      </div>
+      <label for="inRoom">ルームコード（対戦相手と同じコードを入力）</label>
+      <div class="input-with-btn">
+        <input type="text" id="inRoom" maxlength="40" placeholder="例: room01">
+        <button id="btnRandRoom" class="btn-subtle" type="button" title="ランダムなルームコードを生成">ランダム</button>
+      </div>
+      <div class="hint">入室後、右上の「招待」ボタンからリンクを相手に送れます。</div>
+      <div class="hint error-text" id="lobbyError"></div>
+      <div class="lobby-cta-grid">
+        <button class="primary btn-lg" data-seat="1">プレイヤー1で入室</button>
+        <button class="primary btn-lg" data-seat="2">プレイヤー2で入室</button>
+      </div>
+      <div class="lobby-alt-row">
+        <button data-seat="watch" class="btn-subtle">この部屋を観戦する</button>
+        <button id="btnSolo" class="btn-secondary">ひとりで練習する</button>
+      </div>
+    </div>
   </div>
 </div>
 
+<!-- 墓地・超次元一覧モーダル -->
 <div class="modal-bg" id="graveModal">
-  <div class="modal">
-    <h3 id="graveTitle"></h3>
-    <div class="btns" style="align-items:center; justify-content:space-between">
-      <div class="hint" id="graveHint"></div>
-      <button id="btnPickAll">すべて選ぶ</button>
+  <div class="modal modal-wide">
+    <div class="modal-head">
+      <h3 id="graveTitle"></h3>
+      <button id="btnPickAll" class="btn-sm">すべて選ぶ</button>
     </div>
-    <div class="tray-cards" id="graveList"></div>
-    <div class="btns hidden" id="graveActions" style="margin-top:10px; align-items:center">
-      <span id="gravePickName"></span>
-      <button data-to="hand">手札へ</button>
-      <button data-to="battle">バトルゾーンへ</button>
-      <button data-to="mana">マナへ</button>
-      <button data-to="shield">シールドへ</button>
-      <button data-to="deckTop">山札の上へ</button>
-      <button data-to="deckBottom">山札の下へ</button>
-      <button data-to="grave">墓地へ</button>
-      <button data-to="hyper">超次元へ</button>
-      <button data-to="temp">一時置き場へ</button>
-      <button data-to="shuffleBottom" class="primary">シャッフルして山札の下へ</button>
+    <div class="hint" id="graveHint"></div>
+    <div class="tray-cards card-browser" id="graveList"></div>
+    <div class="action-bar hidden" id="graveActions">
+      <span id="gravePickName" class="bar-badge bar-badge-accent"></span>
+      <div class="bar-group">
+        <button data-to="hand">手札へ</button>
+        <button data-to="battle">バトルゾーン</button>
+        <button data-to="mana">マナへ</button>
+        <button data-to="shield">シールドへ</button>
+        <button data-to="grave">墓地へ</button>
+        <button data-to="hyper">超次元へ</button>
+        <button data-to="temp">一時置き場</button>
+      </div>
+      <span class="bar-sep" aria-hidden="true"></span>
+      <div class="bar-group">
+        <button data-to="deckTop">山札の上</button>
+        <button data-to="deckBottom">山札の下</button>
+        <button data-to="shuffleBottom" class="primary">シャッフルして山札の下</button>
+      </div>
     </div>
-    <div class="btns" style="justify-content:flex-end; margin-top:10px">
+    <div class="modal-foot">
       <button id="btnCloseGrave">閉じる</button>
     </div>
   </div>
 </div>
 
-<div id="grMenu" class="ctxmenu">
-  <button data-gr="summon">GR召喚（上から1枚をバトルゾーンへ）</button>
-  <button data-gr="shuffle">GRゾーンをシャッフル</button>
-  <button data-gr="temp">上から1枚を一時置き場へ</button>
-</div>
-
-<div id="deckMenu" class="ctxmenu">
-  <button data-deck="draw">1枚引く</button>
-  <button data-deck="peek">上から何枚か見る…</button>
-  <button data-deck="peekBottom">下から何枚か見る…</button>
-  <button data-deck="peekAll">山札を全部見る</button>
-  <button data-deck="topUp">山札の上を表向きでバトルゾーンに出す</button>
-  <button data-deck="topTemp">山札の上を表向きで一時置き場に出す</button>
-  <button data-deck="shuffle">シャッフル</button>
-</div>
-
+<!-- 山札を見る枚数モーダル -->
 <div class="modal-bg" id="peekCountModal">
-  <div class="modal" style="width:min(360px,100%)">
+  <div class="modal modal-sm">
     <h3 id="pcTitle">山札の上から何枚見ますか？</h3>
-    <div class="btns" style="align-items:center; justify-content:center; margin:12px 0">
-      <button id="pcMinus">−</button>
-      <input type="number" id="pcN" min="1" value="3" style="width:70px; text-align:center; font-size:18px; background:#0f1a22; color:var(--text); border:1px solid var(--border); border-radius:6px; padding:6px">
-      <button id="pcPlus">＋</button> 枚
+    <div class="stepper-row">
+      <button id="pcMinus" class="btn-step" aria-label="1枚減らす">−</button>
+      <div class="stepper-input-wrap">
+        <input type="number" id="pcN" min="1" value="3">
+        <span>枚</span>
+      </div>
+      <button id="pcPlus" class="btn-step" aria-label="1枚増やす">＋</button>
     </div>
-    <div class="btns" style="justify-content:flex-end">
-      <button id="pcCancel">キャンセル</button>
+    <div class="preset-row" id="pcPresets" aria-label="よく使う枚数">
+      <button type="button" data-pc="1">1枚</button>
+      <button type="button" data-pc="3">3枚</button>
+      <button type="button" data-pc="4">4枚</button>
+      <button type="button" data-pc="5">5枚</button>
+      <button type="button" data-pc="7">7枚</button>
+    </div>
+    <div class="modal-foot">
+      <button id="pcCancel" class="btn-subtle">キャンセル</button>
       <button class="primary" id="pcOk">見る</button>
     </div>
   </div>
 </div>
 
+<!-- 山札の中身を見るモーダル -->
 <div class="modal-bg" id="peekModal">
-  <div class="modal">
-    <h3 id="peekTitle">山札の上を見る</h3>
-    <div class="btns" style="align-items:center">
-      <span><input type="checkbox" id="peekReveal"> <span>相手にも見せる</span></span>
+  <div class="modal modal-wide">
+    <div class="modal-head">
+      <h3 id="peekTitle">山札の上を見る</h3>
+      <label class="reveal-toggle" id="peekRevealLabel">
+        <input type="checkbox" id="peekReveal">
+        <span>相手にも見せる</span>
+      </label>
     </div>
     <div class="hint" id="peekHint"></div>
-    <div class="tray-cards" id="peekList"></div>
-    <div class="btns hidden" id="peekActions" style="margin-top:10px; align-items:center">
-      <span id="peekPickName"></span>
-      <button data-to="hand">手札へ</button>
-      <button data-to="mana">マナへ</button>
-      <button data-to="grave">墓地へ</button>
-      <button data-to="shield">シールドへ</button>
-      <button data-to="battle">バトルゾーンへ</button>
-      <button data-to="top">山札の上へ</button>
-      <button data-to="bottom">山札の下へ</button>
-      <button data-to="temp">一時置き場へ</button>
+    <div class="order-strip">
+      <span>← 山札の上（トップ）</span>
+      <span>山札の下 →</span>
     </div>
-    <div class="btns" style="margin-top:12px; align-items:center">
-      <span class="hint" style="margin:0">残りのカードを：</span>
-      <button data-rest="top">山札の上へ（この順）</button>
-      <button data-rest="bottom">山札の下へ（この順）</button>
-      <button data-rest="grave">墓地へ</button>
-      <button data-rest="shuffle">シャッフルして山札に戻す</button>
+    <div class="tray-cards card-browser" id="peekList"></div>
+    <div class="action-bar hidden" id="peekActions">
+      <span id="peekPickName" class="bar-badge bar-badge-accent"></span>
+      <div class="bar-group">
+        <button data-to="hand">手札へ</button>
+        <button data-to="battle">バトルゾーン</button>
+        <button data-to="mana">マナへ</button>
+        <button data-to="shield">シールドへ</button>
+        <button data-to="grave">墓地へ</button>
+        <button data-to="temp">一時置き場</button>
+      </div>
+      <span class="bar-sep" aria-hidden="true"></span>
+      <div class="bar-group">
+        <button data-to="top">山札の上</button>
+        <button data-to="bottom">山札の下</button>
+      </div>
+    </div>
+    <div class="rest-bar">
+      <span class="rest-label">残りのカードを戻す：</span>
+      <div class="btns">
+        <button data-rest="top" class="primary">山札の上へ（この順）</button>
+        <button data-rest="bottom">山札の下へ（この順）</button>
+        <button data-rest="grave">墓地へ</button>
+        <button data-rest="shuffle">シャッフルして戻す</button>
+      </div>
     </div>
   </div>
 </div>
 
+<!-- じゃんけんモーダル -->
 <div class="modal-bg" id="rpsModal">
-  <div class="modal" style="width:min(420px,100%); text-align:center">
+  <div class="modal modal-sm rps-modal">
     <h3>じゃんけん</h3>
-    <div class="rps-row">
-      <div><div class="hint">あなた</div><div class="rps-hand" id="rpsMine">？</div></div>
+    <div class="rps-arena">
+      <div class="rps-side">
+        <div class="rps-who">あなた</div>
+        <div class="rps-hand" id="rpsMine">？</div>
+      </div>
       <div class="rps-vs">VS</div>
-      <div><div class="hint" id="rpsOppName">相手</div><div class="rps-hand" id="rpsOpp">？</div></div>
+      <div class="rps-side">
+        <div class="rps-who" id="rpsOppName">相手</div>
+        <div class="rps-hand" id="rpsOpp">？</div>
+      </div>
     </div>
     <div id="rpsResult" class="rps-result"></div>
-    <div class="btns rps-choices" id="rpsChoices">
-      <button data-rps="g">✊<br>グー</button><button data-rps="c">✌️<br>チョキ</button><button data-rps="p">✋<br>パー</button>
+    <div class="rps-choices" id="rpsChoices">
+      <button data-rps="g"><span class="rps-emoji">✊</span><span>グー</span></button>
+      <button data-rps="c"><span class="rps-emoji">✌️</span><span>チョキ</span></button>
+      <button data-rps="p"><span class="rps-emoji">✋</span><span>パー</span></button>
     </div>
-    <div class="btns" style="justify-content:center; margin-top:10px">
+    <div class="modal-foot modal-foot-center">
       <button id="rpsAgain" class="primary hidden">もう一回</button>
-      <button id="rpsClose">閉じる</button>
+      <button id="rpsClose" class="btn-subtle">閉じる</button>
     </div>
   </div>
 </div>
 
+<!-- 画像からデッキ読み込みモーダル -->
 <div class="modal-bg" id="importModal">
-  <div class="modal" style="width:min(900px,100%)">
+  <div class="modal modal-xl">
     <h3>画像からデッキを読み込む</h3>
     <div class="hint" id="importHint"></div>
     <div id="importSections"></div>
-    <label style="display:flex; gap:6px; align-items:center; margin-top:8px"><input type="checkbox" id="importReplace" checked> 今の表を置き換える（外すと今の表に追加）</label>
-    <div class="btns" style="justify-content:flex-end; margin-top:10px">
-      <button id="importCancel">キャンセル</button>
+    <label class="check-inline"><input type="checkbox" id="importReplace" checked> 今の表を置き換える（外すと今の表に追加）</label>
+    <div class="modal-foot">
+      <button id="importCancel" class="btn-subtle">キャンセル</button>
       <button class="primary" id="importOk">取り込む</button>
     </div>
   </div>
 </div>
 
+<!-- デッキ設定モーダル -->
 <div class="modal-bg" id="setupModal">
-  <div class="modal">
-    <h3>デッキ設定</h3>
-    <div class="hint">1種類ずつ「枚数」「カード名」「画像のURL」を入れます。カード名と画像はどちらか片方だけでもOKです。<br>
-      開始するとシャッフルして、シールド5枚（裏向き）と手札5枚を配ります。</div>
+  <div class="modal modal-xl">
+    <div class="modal-head">
+      <div>
+        <h3>デッキ設定</h3>
+        <p class="modal-sub">開始するとシャッフルしてシールド5枚（裏向き）と手札5枚を配ります。</p>
+      </div>
+      <div class="setup-top-actions">
+        <button id="btnLibrary" class="btn-icon">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+          <span>みんなのデッキ</span>
+        </button>
+        <button id="btnImport" class="btn-icon">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <span>画像から読込</span>
+        </button>
+        <button id="btnTextMode" class="btn-subtle">テキストで貼り付け</button>
+        <input type="file" id="importFile" accept="image/*" hidden>
+      </div>
+    </div>
+
     <div id="deckTableWrap">
-      <h4 class="deck-sec">メインデッキ</h4>
-      <table class="deck-table">
-        <thead><tr><th>枚数</th><th>カード名</th><th>画像のURL</th><th></th></tr></thead>
-        <tbody id="deckRows"></tbody>
-      </table>
-      <button id="btnAddRow">＋ 行を追加</button>
-      <h4 class="deck-sec">超次元ゾーン <span class="hint">（山札に混ぜず、最初から超次元ゾーンに表向きで置きます）</span></h4>
-      <table class="deck-table hyper-table">
-        <thead><tr><th>枚数</th><th>カード名</th><th>表面の画像URL</th><th>裏面の画像URL</th><th></th></tr></thead>
-        <tbody id="hyperRows"></tbody>
-      </table>
-      <button id="btnAddHyper">＋ 行を追加</button>
-      <h4 class="deck-sec">GRゾーン <span class="hint">（山札とは別にシャッフルして、GRゾーンに裏向きで置きます）</span></h4>
-      <table class="deck-table">
-        <thead><tr><th>枚数</th><th>カード名</th><th>画像のURL</th><th></th></tr></thead>
-        <tbody id="grRows"></tbody>
-      </table>
-      <button id="btnAddGr">＋ 行を追加</button>
-      <h4 class="deck-sec">禁断 <span class="hint">（ドルマゲドンX・ゼーロなど。山札に混ぜず、ゲーム開始時にバトルゾーンに表向きで置きます。裏面の画像も設定でき、「裏返す」で表面と裏面が切り替わります）</span></h4>
-      <table class="deck-table hyper-table">
-        <thead><tr><th>枚数</th><th>カード名</th><th>表面の画像URL</th><th>裏面の画像URL</th><th></th></tr></thead>
-        <tbody id="kindanRows"></tbody>
-      </table>
-      <button id="btnAddKindan">＋ 行を追加</button>
+      <div class="deck-tabs" role="tablist" aria-label="デッキゾーン切替">
+        <button type="button" class="deck-tab active" data-tab="main" role="tab" aria-selected="true">メインデッキ <span class="count-pill" id="tabCountMain">0</span></button>
+        <button type="button" class="deck-tab" data-tab="hyper" role="tab" aria-selected="false">超次元 <span class="count-pill" id="tabCountHyper">0</span></button>
+        <button type="button" class="deck-tab" data-tab="gr" role="tab" aria-selected="false">GRゾーン <span class="count-pill" id="tabCountGr">0</span></button>
+        <button type="button" class="deck-tab" data-tab="kindan" role="tab" aria-selected="false">禁断 <span class="count-pill" id="tabCountKindan">0</span></button>
+      </div>
+
+      <div class="deck-pane active" data-pane="main">
+        <div class="pane-hint">1種類ずつ「枚数」「カード名」「画像URL」を入力（カード名と画像はどちらか片方でもOK）。<strong>横向き</strong>をONにするとバトルゾーンで横向きに配置されます。</div>
+        <div class="deck-table-scroll">
+          <table class="deck-table">
+            <thead><tr><th>枚数</th><th>カード名 / 横向き</th><th>画像のURL</th><th></th></tr></thead>
+            <tbody id="deckRows"></tbody>
+          </table>
+        </div>
+        <button id="btnAddRow" class="btn-add-row">＋ カードを追加</button>
+      </div>
+
+      <div class="deck-pane" data-pane="hyper">
+        <div class="pane-hint">山札に混ぜず、最初から超次元ゾーンに表向きで置かれます。裏面URLを入れると「裏返す」で表裏を切り替えられます。</div>
+        <div class="deck-table-scroll">
+          <table class="deck-table hyper-table">
+            <thead><tr><th>枚数</th><th>カード名</th><th>表面の画像URL</th><th>裏面の画像URL</th><th></th></tr></thead>
+            <tbody id="hyperRows"></tbody>
+          </table>
+        </div>
+        <button id="btnAddHyper" class="btn-add-row">＋ 超次元カードを追加</button>
+      </div>
+
+      <div class="deck-pane" data-pane="gr">
+        <div class="pane-hint">山札とは別にシャッフルして、GRゾーンに裏向きで置かれます。GR山札をクリックするとGR召喚します。</div>
+        <div class="deck-table-scroll">
+          <table class="deck-table">
+            <thead><tr><th>枚数</th><th>カード名</th><th>画像のURL</th><th></th></tr></thead>
+            <tbody id="grRows"></tbody>
+          </table>
+        </div>
+        <button id="btnAddGr" class="btn-add-row">＋ GRカードを追加</button>
+      </div>
+
+      <div class="deck-pane" data-pane="kindan">
+        <div class="pane-hint">ドルマゲドンX・ゼーロなど。山札に混ぜず、開始時にバトルゾーンへ表向きで置かれます。裏面URLも設定できます。</div>
+        <div class="deck-table-scroll">
+          <table class="deck-table hyper-table">
+            <thead><tr><th>枚数</th><th>カード名</th><th>表面の画像URL</th><th>裏面の画像URL</th><th></th></tr></thead>
+            <tbody id="kindanRows"></tbody>
+          </table>
+        </div>
+        <button id="btnAddKindan" class="btn-add-row">＋ 禁断カードを追加</button>
+      </div>
     </div>
-    <textarea id="deckText" class="hidden" placeholder="1行に「枚数 カード名 / / / 画像URL」、または表計算ソフトから「枚数・カード名・URL」の列をそのまま貼り付け。「## 超次元ゾーン」「## GRゾーン」「## 禁断」の行から下はそれぞれのゾーンのカードになります"></textarea>
-    <div class="btns" style="justify-content:space-between; align-items:center; margin-top:6px">
-      <span class="hint" id="deckCount" style="margin:0"></span>
-      <span class="btns">
-        <button id="btnLibrary">保存・呼び出し（みんなのデッキ）</button>
-        <button id="btnImport">画像から読み込む</button>
-        <button id="btnTextMode">テキストで貼り付け</button>
-      </span>
-      <input type="file" id="importFile" accept="image/*" hidden>
-    </div>
-    <div class="btns" style="justify-content:flex-end; margin-top:8px">
-      <button id="btnCancelSetup">キャンセル</button>
-      <button class="primary" id="btnStart">ゲーム開始</button>
+
+    <textarea id="deckText" class="hidden" placeholder="1行に「枚数 カード名 / / / 画像URL」、または表計算ソフトから「枚数・カード名・URL」の列をそのまま貼り付け。&#10;「## 超次元ゾーン」「## GRゾーン」「## 禁断」の行から下はそれぞれのゾーンのカードになります"></textarea>
+
+    <div class="setup-foot">
+      <span class="deck-summary" id="deckCount"></span>
+      <div class="btns">
+        <button id="btnCancelSetup" class="btn-subtle">キャンセル</button>
+        <button class="primary" id="btnStart">このデッキでゲーム開始</button>
+      </div>
     </div>
   </div>
 </div>
 
+<!-- デッキの保存・呼び出しモーダル -->
 <div class="modal-bg" id="libraryModal">
-  <div class="modal" style="width:min(760px,100%)">
-    <h3>デッキの保存・呼び出し</h3>
-    <div class="hint">保存したデッキは誰でも呼び出せます。上書き・削除は保存したブラウザからだけできます。</div>
-    <h4 class="deck-sec">今のデッキを保存</h4>
-    <div class="lib-save">
-      <input type="text" id="libName" maxlength="40" placeholder="デッキ名">
-      <input type="text" id="libAuthor" maxlength="20" placeholder="作った人（なくてもOK）">
-      <button class="primary" id="libSaveNew">新しく保存</button>
-      <button id="libSaveOver" class="hidden">上書き保存</button>
+  <div class="modal modal-wide">
+    <div class="modal-head">
+      <div>
+        <h3>みんなのデッキ（保存・呼び出し）</h3>
+        <p class="modal-sub">保存したデッキは誰でも検索・共有できます。上書きと削除は保存したブラウザからのみ可能です。</p>
+      </div>
     </div>
-    <div class="hint" id="libCurrent"></div>
+
+    <div class="lib-save-box">
+      <div class="lib-box-title">今のデッキを保存</div>
+      <div class="lib-save">
+        <input type="text" id="libName" maxlength="40" placeholder="デッキ名（例: 赤単速攻）">
+        <input type="text" id="libAuthor" maxlength="20" placeholder="作った人（任意）">
+        <button class="primary" id="libSaveNew">新しく保存</button>
+        <button id="libSaveOver" class="hidden">上書き保存</button>
+      </div>
+      <div class="hint" id="libCurrent"></div>
+    </div>
+
     <h4 class="deck-sec">保存されたデッキ</h4>
     <div class="lib-search">
-      <input type="text" id="libQuery" maxlength="40" placeholder="デッキ名・作った人で探す">
-      <label class="lib-mine"><input type="checkbox" id="libMine"> 自分が保存したものだけ</label>
+      <input type="text" id="libQuery" maxlength="40" placeholder="デッキ名・作った人で検索…">
+      <label class="lib-mine"><input type="checkbox" id="libMine"> 自分の保存のみ</label>
     </div>
     <div id="libList"></div>
-    <div class="btns" style="justify-content:flex-end; margin-top:10px">
+    <div class="modal-foot">
       <button id="libClose">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<!-- スリーブ画像設定モーダル -->
+<div class="modal-bg" id="sleeveModal">
+  <div class="modal modal-sm">
+    <h3>スリーブ画像（カードの裏面）</h3>
+    <p class="modal-sub">このブラウザに保存され、対戦相手の画面にもあなたの裏面として表示されます。</p>
+    <div class="sleeve-preview-wrap">
+      <div class="card back sleeve-preview-card" id="sleevePreviewCard"></div>
+      <div class="sleeve-preview-meta">
+        <div id="sleeveStatusText" class="sleeve-status-title">標準の裏面を使用中</div>
+        <div class="hint">JPG / PNG / WebP 対応（自動でカードの比率に切り抜かれます）</div>
+        <div class="btns" style="margin-top:10px">
+          <button id="btnPickSleeve" class="primary">画像を選ぶ</button>
+          <button id="btnResetSleeve" class="btn-ghost-danger hidden">標準に戻す</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button id="btnCloseSleeve" class="btn-subtle">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<!-- 操作ガイドモーダル -->
+<div class="modal-bg" id="helpModal">
+  <div class="modal modal-wide">
+    <div class="modal-head">
+      <div>
+        <h3>操作ガイド</h3>
+        <p class="modal-sub">盤面の操作方法と便利なショートカット一覧です。</p>
+      </div>
+    </div>
+    <div class="help-grid">
+      <div class="help-card">
+        <h4>基本のカード操作</h4>
+        <ul>
+          <li><kbd>ドラッグ</kbd> カードを自由に移動。シールド・マナ・墓地・超次元・一時置き場の枠に落とすと自動で整列します。</li>
+          <li><kbd>カードに重ねて落とす</kbd> シールドやバトルゾーンのカード上に重ねて置けます（カードの下1/3に落とすと下に重ねます）。</li>
+          <li><kbd>クリック</kbd> バトルゾーン・マナのカードをタップ／アンタップします。</li>
+          <li><kbd>右クリック / 長押し</kbd> タップ・裏返す・自分だけ見る・山札の上／下・一時置き場などのメニューを開きます。</li>
+        </ul>
+      </div>
+      <div class="help-card">
+        <h4>山札・各ゾーン</h4>
+        <ul>
+          <li><kbd>山札ダブルクリック</kbd> 山札から1枚引きます。</li>
+          <li><kbd>山札を右クリック / 長押し</kbd> 上から・下から見る、全部見る、表向きで場／一時置き場に出す、シャッフルが使えます。</li>
+          <li><kbd>山札にドラッグ</kbd> 上2/3に落とすと山札の上へ、下1/3に落とすと山札の下へ置きます。</li>
+          <li><kbd>墓地・超次元をクリック</kbd> 一覧を開き、まとめて移動や「シャッフルして山札の下へ」ができます。</li>
+          <li><kbd>GR山札をクリック</kbd> GR召喚します（右クリックでシャッフルなど）。</li>
+        </ul>
+      </div>
+      <div class="help-card">
+        <h4>選択と一括操作</h4>
+        <ul>
+          <li><kbd>空白をドラッグ</kbd> 枠で囲んで複数のカードをまとめて選択できます（自分の場・手札・相手の場・相手の手札）。</li>
+          <li><kbd>Ctrl / Shift + クリック</kbd> 場のカードを1枚ずつ選択に追加／解除できます。</li>
+          <li><kbd>相手のカードをクリック</kbd> 対象として選択でき、相手の画面でも赤い枠で強調表示されます。</li>
+          <li><kbd>手札の「別ウィンドウ」</kbd> 手札を独立ウィンドウにして自由に移動・リサイズできます。</li>
+        </ul>
+      </div>
+      <div class="help-card">
+        <h4>ショートカット・デッキ機能</h4>
+        <ul>
+          <li><kbd>Ctrl + Z</kbd> 直前の操作を1つ戻します（最大60回）。</li>
+          <li><kbd>Esc</kbd> 選択状態の解除やモーダルを閉じます。</li>
+          <li><kbd>横向きカード</kbd> デッキ設定で「横向き」をONにしたカードはバトルゾーンで横向きに配置され、クリックで180°回転します。</li>
+          <li><kbd>画像から読込 / みんなのデッキ</kbd> デッキ画像からの自動切り出し取り込みや、URLでのデッキ共有ができます。</li>
+        </ul>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button id="btnCloseHelp" class="primary">閉じる</button>
     </div>
   </div>
 </div>
