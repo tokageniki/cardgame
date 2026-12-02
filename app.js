@@ -62,11 +62,6 @@ function loadLocal() {
 }
 // 自分の操作はすべて update を通る。その前の状態を覚えておいて「1つ戻る」で戻せるようにする
 const undoStack = [];
-function updateUndoUi() {
-  const btn = $("#btnUndo"), badge = $("#undoBadge");
-  if (btn) btn.disabled = !undoStack.length;
-  if (badge) { badge.textContent = undoStack.length; badge.classList.toggle("hidden", !undoStack.length); }
-}
 function update(fn) {
   undoStack.push(JSON.stringify(state)); if (undoStack.length > 60) undoStack.shift();
   fn(); save(); render();
@@ -326,7 +321,7 @@ function cardEl(c, faceVisible) {
       img.src = src; img.alt = c.name || "カード"; img.draggable = false; img.referrerPolicy = "no-referrer";
       img.onerror = () => { img.remove(); el.classList.remove("has-img"); };   // 読めなければ文字表示に戻す
       el.classList.add("has-img"); el.appendChild(img);
-      el.addEventListener("pointerenter", ev => showPreview(c, ev));
+      el.addEventListener("pointerenter", () => showPreview(c));
       el.addEventListener("pointerleave", hidePreview);
     }
   }
@@ -336,13 +331,12 @@ const validImg = u => typeof u === "string" && /^https?:\/\/\S+$/.test(u) && u.l
 // 両面カード（裏面の画像があるカード）は side=1 のとき裏面の画像を出す
 const isTwoSided = c => validImg(c?.img2);
 function shownImg(c) { return c.side && isTwoSided(c) ? c.img2 : (validImg(c.img) ? c.img : null); }
-// カードにマウスを乗せたとき、画像を大きく表示する（カーソルが右半分なら左側に表示）
-function showPreview(c, ev) {
+// カードにマウスを乗せたとき、画像を大きく表示する
+function showPreview(c) {
   if (draggingId) return;
   const p = $("#preview"); p.innerHTML = "";
   const img = document.createElement("img"); img.src = shownImg(c); img.alt = c.name || "カード"; img.referrerPolicy = "no-referrer";
   p.classList.toggle("d2", !!c.d2);   // D2フィールドは横向きで大きく出す
-  p.classList.toggle("on-left", !!(ev && ev.clientX > innerWidth * 0.52));
   p.appendChild(img); p.style.display = "block";
 }
 function hidePreview() { $("#preview").style.display = "none"; }
@@ -355,16 +349,10 @@ function guides(half, mirror, cards, showGr) {
     if (key === "gr" && !showGr) continue;   // GRを使わないデッキでは枠を出さない
     const g = document.createElement("div"); g.className = "guide" + (outside ? " outside" : ""); g.dataset.key = key;
     const inZone = cards.filter(c => c.zone === key), n = inZone.length;
-    const label = document.createElement("span"); label.className = "guide-name"; label.textContent = name;
-    g.appendChild(label);
-    if (key === "shield" || SNAP.includes(key)) {
-      const cnt = document.createElement("span"); cnt.className = "guide-count";
-      if (key === "shield") {
-        const stacks = new Set(inZone.map(c => c.slot || c.id)).size;   // 重ねたシールドは1つと数える
-        cnt.textContent = stacks === n ? `${n}つ` : `${stacks}つ・${n}枚`;
-      } else cnt.textContent = `${n}枚`;
-      g.appendChild(cnt);
-    }
+    if (key === "shield") {
+      const stacks = new Set(inZone.map(c => c.slot || c.id)).size;   // 重ねたシールドは1つと数える
+      g.textContent = stacks === n ? `${name}（${n}つ）` : `${name}（${stacks}つ・${n}枚）`;
+    } else g.textContent = SNAP.includes(key) ? `${name}（${n}枚）` : name;
     const [a, b, c, d] = mirror ? [1 - x1, 1 - y1, 1 - x0, 1 - y0] : [x0, y0, x1, y1];
     Object.assign(g.style, { left: a * 100 + "%", top: b * 100 + "%", width: (c - a) * 100 + "%", height: (d - b) * 100 + "%" });
     half.appendChild(g);
@@ -382,7 +370,7 @@ function layout(cards, half) {
   for (const key of SNAP) {
     const r = GUIDES.find(g => g.key === key).r;
     const list = cards.filter(c => c.zone === key).sort((a, b) => a.z - b.z);
-    const cy = Math.max((r[1] + r[3]) / 2, r[3] - (ch / 2 + 3) / H);   // 枠の名前に重ならないよう下寄せ
+    const cy = Math.max((r[1] + r[3]) / 2, r[3] - (ch / 2 + 6) / H);   // 枠の名前に重ならないよう下寄せ
     const left = r[0] * W + 10 + cw / 2, avail = (r[2] - r[0]) * W - 20 - cw;
     if (key === "temp") {
       // 大きいカードを上から順に並べる。入りきらなければ重ねる
@@ -451,55 +439,19 @@ function drawBoardHalf(half, b, mirror, interactive) {
     }
   }
 }
-// 表示モード: "fit"（画面の高さに収めて全体を一望） / "large"（横幅いっぱいに大きく表示）
-let viewMode = "fit";
-try { const vm = localStorage.getItem("cardgame:viewMode"); if (vm === "fit" || vm === "large") viewMode = vm; } catch (e) {}
-function syncViewModeUi() {
-  document.querySelectorAll("#viewModeSeg [data-view]").forEach(b => b.classList.toggle("on", b.dataset.view === viewMode));
-}
-document.querySelectorAll("#viewModeSeg [data-view]").forEach(b => b.onclick = () => {
-  viewMode = b.dataset.view;
-  try { localStorage.setItem("cardgame:viewMode", viewMode); } catch (e) {}
-  syncViewModeUi(); render();
-});
-syncViewModeUi();
-
-function syncDockSpace() {
-  const tray = $("#handTray");
-  const floating = tray?.classList.contains("floating");
-  const h = !tray || floating ? 0 : Math.ceil(tray.offsetHeight || 0);
-  document.documentElement.style.setProperty("--dock-h", h + "px");
-  return h;
-}
-
 function render() {
   hidePreview();   // 描き直すとカードが入れ替わるので拡大表示は一度消す
-  const dockH = syncDockSpace();
-  const root = document.documentElement;
-  const vw = root.clientWidth;
-  const sidePad = vw <= 760 ? 8 : 20;
-  const stageW = Math.min(vw - sidePad, 1700);
-  // 左右のはみ出しゾーン（一時置き場・超次元/GR: 計 +34.4%）まで含めて画面幅にぴったり収める
-  const maxBoardW = stageW / 1.344;
-  const cwByW = maxBoardW / 12.2;
-  const headerH = document.querySelector(".app-header")?.offsetHeight || 46;
-  const oppVisible = !$("#oppHalf").classList.contains("hidden");
-  const oppTrayH = !$("#oppTray").classList.contains("hidden") ? ($("#oppTray").offsetHeight || 48) + 6 : 0;
-  const availH = Math.max(220, innerHeight - headerH - oppTrayH - dockH - 20);
-  const halves = oppVisible ? 2 : 1;
-  const cwByH = ((availH / halves) / 3.68) / 1.4;
-  const cw = Math.round(clamp(viewMode === "fit" ? Math.min(cwByW, cwByH) : cwByW, 22, 92));
-  const boardW = Math.round(Math.min(maxBoardW, Math.max(cw * 12.2, cw * 17)));
-  root.style.setProperty("--cw", cw + "px");
-  root.style.setProperty("--cw-board", cw + "px");
-  root.style.setProperty("--ch", Math.round(cw * 1.4) + "px");
-  root.style.setProperty("--board-w", boardW + "px");
+  const table = $("#table");
+  // 盤面はカード12枚分の幅・片側カード3.9枚分の高さ。カードの大きさは画面幅に合わせる（最大 84×118）
+  // 盤面12枚分 ＋ 左右にはみ出す超次元ゾーンの分（2枚ずつ）
+  const cw = Math.round(clamp((document.documentElement.clientWidth - 32) / 16, 22, 84));
+  document.documentElement.style.setProperty("--cw", cw + "px");
+  document.documentElement.style.setProperty("--cw-board", cw + "px");
+  document.documentElement.style.setProperty("--ch", Math.round(cw * 1.4) + "px");
   // スリーブ（裏面）画像：自分のカードは自分の画像、相手のカードは相手の画像
-  const sleeve = mySleeve();
-  setBack(document.body, sleeve);
-  $("#sleeveDot")?.classList.toggle("hidden", !sleeve);
+  setBack(document.body, mySleeve());
   setBack($("#oppHalf"), opp?.back); setBack($("#oppTray"), opp?.back);
-  if (session.spectator) { renderSpectator(); syncDockSpace(); return; }
+  if (session.spectator) { renderSpectator(); return; }
 
   // 自分の場
   const me = $("#myHalf"); me.innerHTML = "";
@@ -508,14 +460,10 @@ function render() {
   guides(me, false, mine, myGrOn);
   const myPos = layout(mine, me); lastMyPos = myPos;
   for (const id of [...tableSel]) if (!state.table[id]) tableSel.delete(id);
-  const deck = pileEl(state.deck.length, "山札"); deck.id = "myDeck";
-  deck.title = "ダブルクリックで1枚引く / 右クリック・長押しでメニュー / ドラッグで山札の上・下に置く";
-  place(deck, DECK_POS.x, DECK_POS.y, me); me.appendChild(deck);
+  const deck = pileEl(state.deck.length, "山札"); deck.id = "myDeck"; place(deck, DECK_POS.x, DECK_POS.y, me); me.appendChild(deck);
   bindDrag(deck, "deck");
   if (myGrOn) {
-    const gr = pileEl(state.gr.length, "GR", true); gr.id = "myGr";
-    gr.title = "クリックでGR召喚 / 右クリック・長押しでメニュー";
-    place(gr, GR_POS.x, GR_POS.y, me); me.appendChild(gr);
+    const gr = pileEl(state.gr.length, "GR", true); gr.id = "myGr"; place(gr, GR_POS.x, GR_POS.y, me); me.appendChild(gr);
     bindDrag(gr, "gr");
   }
   const myCounts = stackCounts(mine);
@@ -543,16 +491,6 @@ function render() {
     if (handPicks.has(id)) el.classList.add("selected");
     if (opp?.points?.includes(id)) el.classList.add("pointed-by-opp");   // 相手が手札のこのカードを選んでいる
     hand.appendChild(el); bindDrag(el, "hand", id);
-  }
-  $("#handLabel").textContent = `自分の手札（${state.hand.length}枚）`;
-  $("#btnPickHand").textContent = state.hand.length && state.hand.every(i => handPicks.has(i)) ? "選択を外す" : "全部選ぶ";
-  const qDeck = $("#quickDeckCount"), qDraw = $("#btnQuickDraw"), bUntap = $("#btnUntapAll");
-  if (qDeck) qDeck.textContent = state.deck.length;
-  if (qDraw) qDraw.disabled = !state.deck.length;
-  if (bUntap) {
-    const tappedN = Object.values(state.table).filter(t => t.tapped).length;
-    bUntap.disabled = !tappedN;
-    bUntap.textContent = tappedN ? `全アンタップ (${tappedN})` : "全アンタップ";
   }
   renderHandActions();
   if (typeof fitHand === "function") fitHand();   // 手札の枚数が変わったらカードの大きさを合わせ直す
@@ -587,8 +525,6 @@ function render() {
   renderStatus();
   renderPointBar();
   renderSelBar();
-  updateUndoUi();
-  syncDockSpace();
   if (session.room) { checkRpsIncoming(); renderRps(); }
   positionToolbar();
   if (graveView) renderGrave();
@@ -781,9 +717,6 @@ function renderPointBar() {
   $("#pointMineText").textContent = `相手のカードを${mine}枚選択中`;
   $("#pointTheirs").classList.toggle("hidden", !theirs);
   $("#pointTheirs").textContent = `${opp?.name || "相手"}があなたのカードを${theirs}枚選択中`;
-  const oppIds = (opp?.table || []).filter(t => !PILES.includes(t.zone)).map(t => t.id);
-  const allPointed = oppIds.length > 0 && oppIds.every(i => points.has(i));
-  $("#btnPointAll").textContent = allPointed ? "相手の選択を解除" : "相手の場を全部選ぶ";
 }
 $("#btnClearPoints").onclick = clearPoints;
 addEventListener("keydown", e => { if (e.key === "Escape") clearPoints(); });
@@ -1081,11 +1014,7 @@ function openPeekCount(from) {
 }
 $("#pcMinus").onclick = () => { $("#pcN").value = clamp((+$("#pcN").value || 1) - 1, 1, +$("#pcN").max); };
 $("#pcPlus").onclick = () => { $("#pcN").value = clamp((+$("#pcN").value || 0) + 1, 1, +$("#pcN").max); };
-document.querySelectorAll("#pcPresets [data-pc]").forEach(b => b.onclick = () => {
-  $("#pcN").value = clamp(+b.dataset.pc, 1, +$("#pcN").max || 99);
-});
 $("#pcCancel").onclick = () => $("#peekCountModal").classList.remove("open");
-$("#peekCountModal").addEventListener("click", e => { if (e.target.id === "peekCountModal") $("#pcCancel").click(); });
 $("#pcOk").onclick = () => {
   const n = clamp(Math.floor(+$("#pcN").value || 1), 1, state.deck.length);
   $("#peekCountModal").classList.remove("open");
@@ -1098,7 +1027,6 @@ function openPeek(n, from = "top") {
   peek = { ids: from === "bottom" ? state.deck.slice(-n) : state.deck.slice(0, n), done: [], reveal: false, from }; peekPick = null;
   $("#peekTitle").textContent = from === "all" ? `山札を全部見る（${state.deck.length}枚）` : `山札の${from === "bottom" ? "下" : "上"}を見る`;
   $("#peekReveal").checked = false;
-  $("#peekRevealLabel")?.classList.remove("is-on");
   $("#peekModal").classList.add("open"); save(); renderPeek();
 }
 function closePeek() { peek = null; peekPick = null; $("#peekModal").classList.remove("open"); save(); render(); }
@@ -1182,11 +1110,7 @@ document.querySelectorAll("#peekModal [data-rest]").forEach(b => b.onclick = () 
   });
   closePeek();
 });
-$("#peekReveal").onchange = () => {
-  peek.reveal = $("#peekReveal").checked;
-  $("#peekRevealLabel")?.classList.toggle("is-on", peek.reveal);
-  save();
-};
+$("#peekReveal").onchange = () => { peek.reveal = $("#peekReveal").checked; save(); };
 addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
   hideDeckMenu();
@@ -1269,10 +1193,10 @@ $("#tbFlip").onclick = e => {
 document.addEventListener("pointerdown", e => { if (selected && !toolbar.contains(e.target)) { selected = null; render(); } });
 addEventListener("scroll", positionToolbar, { passive: true });
 
-// ---------- 手札の大きさ / 固定ドック / 別ウィンドウ ----------
-// 下部固定ドック時は「小・中・大」と折りたたみ。別ウィンドウのときは、ウィンドウの大きさに合わせてカードが伸び縮みする
-const HAND_SIZES = { s: 68, m: 92, l: 126 };
-let handPrefs = { size: "m", floating: false, collapsed: false, x: null, y: null, w: null, h: null };
+// ---------- 手札の大きさ / 別ウィンドウ ----------
+// 下に置いているときは「小・中・大」。別ウィンドウのときは、ウィンドウの大きさに合わせてカードが伸び縮みする
+const HAND_SIZES = { s: 0, m: 112, l: 150 };   // s は盤面と同じ大きさ
+let handPrefs = { size: "m", floating: false, x: null, y: null, w: null, h: null };
 try { Object.assign(handPrefs, JSON.parse(localStorage.getItem("cardgame:hand") || "{}")); } catch (e) {}
 function saveHandPrefs() { try { localStorage.setItem("cardgame:hand", JSON.stringify(handPrefs)); } catch (e) {} }
 const GAP = 6, HEAD = 34, PAD = 12;
@@ -1292,13 +1216,10 @@ function fitHand() {
   tray.style.setProperty("--hand-cw", Math.floor(clamp(best, 30, 400)) + "px");
 }
 function applyHandPrefs() {
-  const tray = $("#handTray"), px = HAND_SIZES[handPrefs.size] || HAND_SIZES.m;
-  tray.classList.toggle("floating", !!handPrefs.floating);
-  tray.classList.toggle("collapsed", !handPrefs.floating && !!handPrefs.collapsed);
-  $("#handSize").classList.toggle("hidden", !!handPrefs.floating);
-  $("#btnFloatHand").textContent = handPrefs.floating ? "ドックに戻す" : "別ウィンドウ";
-  const bCol = $("#btnCollapseHand");
-  if (bCol) bCol.textContent = handPrefs.collapsed ? "▲ 手札を開く" : "▼ 隠す";
+  const tray = $("#handTray"), px = HAND_SIZES[handPrefs.size];
+  tray.classList.toggle("floating", handPrefs.floating);
+  $("#handSize").classList.toggle("hidden", handPrefs.floating);
+  $("#btnFloatHand").textContent = handPrefs.floating ? "下に戻す" : "別ウィンドウ";
   document.querySelectorAll("#handSize [data-size]").forEach(b => b.classList.toggle("on", b.dataset.size === handPrefs.size));
   if (handPrefs.floating) {
     const w = handPrefs.w || Math.min(innerWidth - 32, 760), h = handPrefs.h || 260;
@@ -1306,9 +1227,8 @@ function applyHandPrefs() {
     fitHand();
   } else {
     for (const k of ["width", "height", "left", "top"]) tray.style[k] = "";
-    tray.style.setProperty("--hand-cw", px + "px");
+    tray.style.setProperty("--hand-cw", px ? px + "px" : "var(--cw-board)");
   }
-  syncDockSpace();
 }
 function placeHand(x, y, w, h) {
   w = clamp(w, 160, innerWidth); h = clamp(h, 100, innerHeight);
@@ -1317,26 +1237,13 @@ function placeHand(x, y, w, h) {
   Object.assign($("#handTray").style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
 }
 document.querySelectorAll("#handSize [data-size]").forEach(b => b.onclick = () => {
-  handPrefs.size = b.dataset.size; handPrefs.collapsed = false; saveHandPrefs(); applyHandPrefs(); render();
+  handPrefs.size = b.dataset.size; saveHandPrefs(); applyHandPrefs();
 });
 $("#btnShuffleHand").onclick = () => {
   if (state.hand.length < 2) return;
   update(() => shuffle(state.hand)); toast("手札をシャッフルしました");
 };
-$("#btnFloatHand").onclick = () => { handPrefs.floating = !handPrefs.floating; saveHandPrefs(); applyHandPrefs(); render(); };
-$("#btnCollapseHand").onclick = () => { handPrefs.collapsed = !handPrefs.collapsed; saveHandPrefs(); applyHandPrefs(); render(); };
-$("#btnQuickDraw").onclick = () => {
-  if (session.spectator) return;
-  if (!state.deck.length) { toast("山札がありません"); return; }
-  update(() => toHand(state.deck[0]));
-};
-$("#btnUntapAll").onclick = () => {
-  if (session.spectator) return;
-  const tapped = Object.values(state.table).filter(t => t.tapped);
-  if (!tapped.length) return;
-  update(() => Object.values(state.table).forEach(t => { t.tapped = false; }));
-  toast(`${tapped.length}枚をアンタップしました`);
-};
+$("#btnFloatHand").onclick = () => { handPrefs.floating = !handPrefs.floating; saveHandPrefs(); applyHandPrefs(); };
 // つかんで動かす：タイトル部分なら移動、ふち・角なら大きさを変える
 function dragWindow(e, dir) {
   e.preventDefault(); e.stopPropagation();
@@ -1383,26 +1290,9 @@ function editorText() {
   const hyper = rowsToText(deckRows.hyper), gr = rowsToText(deckRows.gr), kindan = rowsToText(deckRows.kindan);
   return rowsToText(deckRows.main) + (hyper ? `\n${HYPER_MARK}\n${hyper}` : "") + (gr ? `\n${GR_MARK}\n${gr}` : "") + (kindan ? `\n${KINDAN_MARK}\n${kindan}` : "");
 }
-function switchDeckTab(key) {
-  document.querySelectorAll(".deck-tab").forEach(t => {
-    const active = t.dataset.tab === key;
-    t.classList.toggle("active", active);
-    t.setAttribute("aria-selected", active ? "true" : "false");
-  });
-  document.querySelectorAll(".deck-pane").forEach(p => p.classList.toggle("active", p.dataset.pane === key));
-}
-document.querySelectorAll(".deck-tab").forEach(t => t.onclick = () => switchDeckTab(t.dataset.tab));
-
 function updateCount() {
   const sec = splitSections(editorText()), n = parseDeck(sec.main).length, h = parseDeck(sec.hyper).length, g = parseDeck(sec.gr).length, k = parseDeck(sec.kindan).length;
-  const over = n > 120 || h > 20 || g > 30 || k > 10;
-  $("#tabCountMain").textContent = n;
-  $("#tabCountHyper").textContent = h;
-  $("#tabCountGr").textContent = g;
-  $("#tabCountKindan").textContent = k;
-  const el = $("#deckCount");
-  el.classList.toggle("is-over", over);
-  el.textContent = `メイン ${n}枚 ／ 超次元 ${h}枚 ／ GR ${g}枚` + (k ? ` ／ 禁断 ${k}枚` : "") + (n > 120 ? "（メインは120枚まで）" : "") + (h > 20 ? "（超次元は20枚まで）" : "") + (g > 30 ? "（GRは30枚まで）" : "") + (k > 10 ? "（禁断は10枚まで）" : "");
+  $("#deckCount").textContent = `メインデッキ ${n} 枚 ／ 超次元ゾーン ${h} 枚 ／ GRゾーン ${g} 枚` + (k ? ` ／ 禁断 ${k} 枚` : "") + (n > 120 ? "（メインは120枚まで）" : "") + (h > 20 ? "（超次元は20枚まで）" : "") + (g > 30 ? "（GRは30枚まで）" : "") + (k > 10 ? "（禁断は10枚まで）" : "");
 }
 function renderDeckRows() {
   for (const key of ["main", "hyper", "gr", "kindan"]) {
@@ -1411,25 +1301,23 @@ function renderDeckRows() {
       const tr = document.createElement("tr");
       const urlCell = cls => `<td><div class="d-url-cell"><input type="text" class="${cls}" placeholder="https://..."><img class="d-thumb" alt=""></div></td>`;
       tr.innerHTML = `<td><input type="number" min="1" max="60" class="d-n"></td>
-        <td><div class="d-name-cell"><input type="text" maxlength="40" class="d-name" placeholder="（なくてもOK）">${key === "main" ? `<button type="button" class="d-d2" title="横向き（ONにするとバトルゾーンで横向きに置かれます）">横向き</button>` : ""}</div></td>
+        <td><div class="d-name-cell"><input type="text" maxlength="40" class="d-name" placeholder="（なくてもOK）">${key === "main" ? `<button class="d-d2" title="横向き（バトルゾーンで横向きに置く）">横向き</button>` : ""}</div></td>
         ${urlCell("d-img")}${key === "hyper" || key === "kindan" ? urlCell("d-img2") : ""}
-        <td><button type="button" class="d-del" title="この行を消す">×</button></td>`;
+        <td><button class="d-del" title="この行を消す">×</button></td>`;
       const n = tr.querySelector(".d-n"), name = tr.querySelector(".d-name");
       n.value = r.n; name.value = r.name;
-      // 横向きの印
+      // 横向きの印：ふだんは隠れていて、行にマウスを乗せる・入力中・印が付いているときだけ出る
       const d2 = tr.querySelector(".d-d2");
       if (d2) { d2.classList.toggle("on", !!r.d2); d2.onclick = () => { r.d2 = !r.d2; d2.classList.toggle("on", r.d2); }; }
       n.oninput = () => { r.n = clamp(parseInt(n.value) || 0, 0, 60); updateCount(); };
       name.oninput = () => { r.name = name.value; updateCount(); };
-      // 画像URLの欄（超次元は表面と裏面の2つ）。正しいURLなら横に小さく画像を出し、ホバーで拡大
+      // 画像URLの欄（超次元は表面と裏面の2つ）。正しいURLなら横に小さく画像を出す
       for (const [cls, field] of [["d-img", "img"], ["d-img2", "img2"]]) {
         const input = tr.querySelector("." + cls); if (!input) continue;
         const thumb = input.nextElementSibling;
         input.value = r[field] || "";
         const showThumb = () => { thumb.style.display = validImg(r[field]) ? "" : "none"; if (validImg(r[field])) thumb.src = r[field]; };
         thumb.referrerPolicy = "no-referrer"; thumb.onerror = () => thumb.style.display = "none"; showThumb();
-        thumb.addEventListener("pointerenter", () => { if (validImg(r[field])) showPreview({ name: r.name, img: r[field], d2: !!r.d2 }); });
-        thumb.addEventListener("pointerleave", hidePreview);
         input.oninput = () => { r[field] = input.value.trim(); showThumb(); updateCount(); };
       }
       tr.querySelector(".d-del").onclick = () => { deckRows[key].splice(i, 1); renderDeckRows(); };
@@ -1454,7 +1342,6 @@ function setTextMode(on) {
 $("#btnSetup").onclick = () => {
   textMode = false; $("#deckTableWrap").classList.remove("hidden"); deckText.classList.add("hidden");
   $("#btnTextMode").textContent = "テキストで貼り付け";
-  switchDeckTab("main");
   loadEditor(savedDeck() || SAMPLE_DECK);
   renderDeckRows(); setupModal.classList.add("open");
 };
@@ -1463,11 +1350,11 @@ for (const [btn, key] of [["#btnAddRow", "main"], ["#btnAddHyper", "hyper"], ["#
 }
 $("#btnTextMode").onclick = () => setTextMode(!textMode);
 deckText.addEventListener("input", updateCount);
-$("#btnCancelSetup").onclick = () => { hidePreview(); setupModal.classList.remove("open"); };
+$("#btnCancelSetup").onclick = () => setupModal.classList.remove("open");
 $("#btnStart").onclick = () => {
   const text = editorText();
   if (!parseDeck(splitSections(text).main).length) { alert("メインデッキが空です"); return; }
-  hidePreview(); setupModal.classList.remove("open"); startGame(text);
+  setupModal.classList.remove("open"); startGame(text);
 };
 // ---------- デッキの保存・呼び出し（Supabase の cardgame_decks） ----------
 // 保存したデッキは誰でも読める。上書き・削除には保存したときの鍵が要り、鍵はこのブラウザにだけ残す
@@ -1531,7 +1418,7 @@ async function loadLibList() {
     bLink.onclick = async () => { try { await navigator.clipboard.writeText(deckUrl(d.id)); toast("リンクをコピーしました"); } catch (e) { prompt("このリンクでデッキを呼び出せます", deckUrl(d.id)); } };
     btns.append(bOpen, bLink);
     if (keys[d.id]) {
-      const bDel = document.createElement("button"); bDel.className = "btn-ghost-danger"; bDel.textContent = "削除";
+      const bDel = document.createElement("button"); bDel.textContent = "削除";
       bDel.onclick = async () => {
         if (!confirm(`「${d.name}」を削除しますか？（元に戻せません）`)) return;
         const { data: ok, error } = await db().rpc("cardgame_delete_deck", { p_id: d.id, p_key: keys[d.id] });
@@ -1560,7 +1447,6 @@ async function openSharedDeck(id) {
 }
 $("#btnLibrary").onclick = openLibrary;
 $("#libClose").onclick = () => $("#libraryModal").classList.remove("open");
-$("#libraryModal").addEventListener("click", e => { if (e.target.id === "libraryModal") $("#libraryModal").classList.remove("open"); });
 $("#libSaveNew").onclick = () => saveDeckToDb(false);
 $("#libSaveOver").onclick = () => saveDeckToDb(true);
 $("#libQuery").oninput = () => { clearTimeout(libTimer); libTimer = setTimeout(loadLibList, 300); };
@@ -1725,20 +1611,13 @@ function setBack(el, url) {
   // 相手側は body に付けた自分のスリーブを引き継がないよう、未設定なら標準の裏面にする
   el.style.setProperty("--back", validSleeve(url) ? `url("${url}")` : "var(--back-default)");
 }
-function renderSleeveModal() {
-  const s = mySleeve();
-  setBack($("#sleevePreviewCard"), s);
-  $("#sleeveStatusText").textContent = s ? "カスタムスリーブを設定中" : "標準の裏面を使用中";
-  $("#btnResetSleeve").classList.toggle("hidden", !s);
-}
-$("#btnSleeve").onclick = () => { renderSleeveModal(); $("#sleeveModal").classList.add("open"); };
-$("#btnPickSleeve").onclick = () => $("#sleeveFile").click();
-$("#btnResetSleeve").onclick = () => {
-  try { localStorage.removeItem("cardgame:sleeve"); } catch (e) {}
-  save(); render(); renderSleeveModal(); toast("標準の裏面に戻しました");
+$("#btnSleeve").onclick = () => {
+  if (mySleeve() && confirm("スリーブ画像を外しますか？（キャンセルで別の画像を選ぶ）")) {
+    try { localStorage.removeItem("cardgame:sleeve"); } catch (e) {}
+    save(); render(); return;
+  }
+  $("#sleeveFile").click();
 };
-$("#btnCloseSleeve").onclick = () => $("#sleeveModal").classList.remove("open");
-$("#sleeveModal").addEventListener("click", e => { if (e.target.id === "sleeveModal") $("#sleeveModal").classList.remove("open"); });
 $("#sleeveFile").onchange = () => {
   const f = $("#sleeveFile").files[0]; $("#sleeveFile").value = "";
   if (!f) return;
@@ -1751,28 +1630,11 @@ $("#sleeveFile").onchange = () => {
     URL.revokeObjectURL(img.src);
     const data = cv.toDataURL("image/jpeg", 0.8);
     try { localStorage.setItem("cardgame:sleeve", data); } catch (e) { toast("画像を保存できませんでした"); return; }
-    save(); render(); renderSleeveModal(); toast("スリーブ画像を設定しました");
+    save(); render(); toast("スリーブ画像を設定しました");
   };
   img.onerror = () => toast("画像を読み込めませんでした");
   img.src = URL.createObjectURL(f);
 };
-
-// ---------- 操作ガイド ----------
-const openHelp = () => $("#helpModal").classList.add("open");
-const closeHelp = () => $("#helpModal").classList.remove("open");
-$("#btnHelp").onclick = openHelp;
-$("#btnCloseHelp").onclick = closeHelp;
-$("#helpModal").addEventListener("click", e => { if (e.target.id === "helpModal") closeHelp(); });
-$("#rpsModal").addEventListener("click", e => { if (e.target.id === "rpsModal") $("#rpsClose").click(); });
-addEventListener("keydown", e => {
-  if (e.key !== "Escape") return;
-  if ($("#helpModal").classList.contains("open")) closeHelp();
-  else if ($("#sleeveModal").classList.contains("open")) $("#sleeveModal").classList.remove("open");
-  else if ($("#libraryModal").classList.contains("open")) $("#libraryModal").classList.remove("open");
-  else if ($("#rpsModal").classList.contains("open")) $("#rpsClose").click();
-  else if (setupModal.classList.contains("open")) $("#btnCancelSetup").click();
-});
-
 $("#btnInvite").onclick = async () => {
   const url = `${location.origin}${location.pathname}?room=${encodeURIComponent(session.room)}&seat=${3 - session.seat}`;
   try { await navigator.clipboard.writeText(url); toast("招待リンクをコピーしました"); } catch (e) { prompt("このリンクを相手に送ってください", url); }
@@ -1905,23 +1767,18 @@ function enter(room, seat, name) {
   if (name) try { localStorage.setItem("cardgame:name", session.name); } catch (e) {}
   $("#lobbyModal").classList.remove("open");
   document.body.classList.toggle("spectating", watch);
-  $("#btnLeave").classList.remove("hidden");
-  $("#leaveLabel").textContent = room ? "退室" : "ロビーへ";
-  const badge = $("#modeBadge");
   if (watch) {
-    badge.textContent = "観戦中"; badge.classList.remove("hidden");
     for (const s of ["#roomInfo", "#oppTray", "#oppHalf"]) $(s).classList.remove("hidden");
     $("#btnRps").classList.add("hidden");
-    $("#roomLabel").textContent = `ルーム: ${room}`;
+    $("#roomLabel").textContent = `ルーム: ${room} / 観戦中`;
     history.replaceState(null, "", `?room=${encodeURIComponent(room)}&watch=1`);
     announceRoom({ room, seat: 0, name: session.name });
     spectate(); render();
     return;
   }
-  badge.textContent = "ひとりで練習"; badge.classList.toggle("hidden", !!room);
   for (const s of ["#roomInfo", "#oppTray", "#oppHalf", "#btnRps"]) $(s).classList.toggle("hidden", !room);
   if (room) {
-    $("#roomLabel").textContent = `ルーム: ${room} / P${seat}`;
+    $("#roomLabel").textContent = `ルーム: ${room} / プレイヤー${seat}`;
     history.replaceState(null, "", `?room=${encodeURIComponent(room)}&seat=${seat}`);
     connect();
     announceRoom({ room, seat, name: session.name });
@@ -1938,8 +1795,6 @@ const validRoom = r => /^[A-Za-z0-9_-]{1,40}$/.test(r);
   const room = params.get("room"), seat = +params.get("seat");
   $("#inName").value = name;
   $("#inRoom").value = room && validRoom(room) ? room : Math.random().toString(36).slice(2, 8);
-  $("#btnRandRoom").onclick = () => { $("#inRoom").value = Math.random().toString(36).slice(2, 8); $("#lobbyError").textContent = ""; };
-  $("#inRoom").oninput = () => { $("#lobbyError").textContent = ""; };
   if (room && validRoom(room) && params.get("watch")) return enter(room, "watch", name);
   if (room && validRoom(room) && (seat === 1 || seat === 2) && name) return enter(room, seat, name);
   joinLobby(); renderRoomList();
